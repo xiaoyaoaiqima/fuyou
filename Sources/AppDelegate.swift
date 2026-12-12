@@ -1,0 +1,250 @@
+import Cocoa
+import ServiceManagement
+
+let bundleID = Bundle.main.bundleIdentifier ?? "local.floatingnote"
+
+extension Notification.Name {
+    /// 第二个实例启动时，用它通知已在跑的实例"把浮窗亮出来"
+    static let floatingNoteShow = Notification.Name("com.xiaoyaoaiqima.floatingnote.show")
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSTextViewDelegate {
+    private let configURL: URL
+    private let config: Config
+    private let store: NoteStore
+    private let hotkeys = HotkeyCenter()
+    private var panel: NotePanel!
+    private var content: PanelContent!
+    private var statusItem: NSStatusItem!
+    private var toggleItem: NSMenuItem!
+    private var loginItem: NSMenuItem!
+    private var hotkeyLabel = ""
+    private var caretPlaced = false
+
+    /// 配置与存储的位置可以从外面传入，测试时指向临时目录，不碰真实数据。
+    init(configURL: URL = Paths.config, store: NoteStore = NoteStore()) {
+        self.configURL = configURL
+        self.config = Config.load(from: configURL)
+        self.store = store
+        super.init()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        writeDefaultConfigIfNeeded()
+        NSApp.mainMenu = buildMainMenu()
+
+        hotkeys.onPress = { [weak self] in self?.toggle() }
+        let failure = registerHotkey()
+        hotkeyLabel = failure == nil ? (hotkeys.current?.display ?? "") : "快捷键未生效"
+        NSLog("速记浮窗启动：hotkey=%@ nonActivating=%d %@", hotkeyLabel, config.nonActivating ? 1 : 0, failure ?? "")
+
+        content = PanelContent(config: config, hotkeyLabel: hotkeyLabel)
+        content.textView.delegate = self
+        content.textView.string = store.loadNote()
+        content.onClear = { [weak self] in self?.clearNote() }
+        content.onHide = { [weak self] in self?.hide() }
+
+        panel = NotePanel(config: config, content: content)
+        // 启动时只亮出来、不抢键盘焦点；焦点交给快捷键或鼠标点击
+        panel.orderFrontRegardless()
+
+        buildStatusItem()
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(showFromPeer),
+                                                            name: .floatingNoteShow, object: nil)
+        snapshotIfRequested()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store.saveNote(content.textView.string)
+    }
+
+    // MARK: - 显示 / 隐藏
+
+    @objc private func toggle() {
+        if panel.isVisible { hide() } else { show() }
+    }
+
+    @objc private func show() {
+        if !config.nonActivating { NSApp.activate() }
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(content.textView)
+        if !caretPlaced {
+            caretPlaced = true
+            // 第一次获得焦点：光标放到末尾并滚到底（接着往下记）
+            let end = NSRange(location: content.textView.string.utf16.count, length: 0)
+            content.textView.setSelectedRange(end)
+            DispatchQueue.main.async { [weak self] in self?.content.textView.scrollRangeToVisible(end) }
+        }
+    }
+
+    private func hide() {
+        store.saveNote(content.textView.string)
+        panel.orderOut(nil)
+    }
+
+    @objc private func showFromPeer() { show() }
+
+    private func clearNote() {
+        store.archive(content.textView.string)
+        content.textView.string = ""
+        store.saveNote("")
+    }
+
+    // MARK: - 对外入口
+
+    /// open "floatingnote://show|hide|toggle"，可挂到 Raycast / 快捷指令 / 别的脚本里
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            switch url.host?.lowercased() ?? "toggle" {
+            case "show": show()
+            case "hide": hide()
+            default: toggle()
+            }
+        }
+    }
+
+    /// 在 Finder/Spotlight 里再次打开 = 浮窗没显示就亮出来
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !panel.isVisible { show() }
+        return false
+    }
+
+    // MARK: - 菜单栏图标与菜单
+
+    private func buildStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "速记浮窗")
+        let menu = NSMenu()
+        menu.delegate = self
+        toggleItem = menu.addItem(withTitle: "隐藏浮窗", action: #selector(toggle), keyEquivalent: "")
+        menu.addItem(.separator())
+        loginItem = menu.addItem(withTitle: "登录时自动启动", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        menu.addItem(withTitle: "重新启动（改完 config.json 用）", action: #selector(relaunch), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出速记浮窗", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        item.menu = menu
+        statusItem = item
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        toggleItem.title = panel.isVisible ? "隐藏浮窗" : "显示浮窗"
+        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            NSLog("速记浮窗：设置登录项失败 \(error)")
+        }
+    }
+
+    @objc private func relaunch() {
+        // 先派一个独立子进程，等自己退出后再把应用拉起来
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "sleep 0.6; /usr/bin/open -b '\(bundleID)'"]
+        do {
+            try task.run()
+            NSApp.terminate(nil)
+        } catch {
+            NSLog("速记浮窗：重启失败 \(error)")
+        }
+    }
+
+    /// ⌘C/⌘V/⌘A/⌘Z 靠菜单的键等价物派发，没有这份编辑菜单浮窗里就用不了
+    private func buildMainMenu() -> NSMenu {
+        let main = NSMenu()
+
+        let appMenu = NSMenu(title: "速记浮窗")
+        appMenu.addItem(withTitle: "退出速记浮窗", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        main.addItem(withTitle: "速记浮窗", action: nil, keyEquivalent: "").submenu = appMenu
+
+        let edit = NSMenu(title: "编辑")
+        edit.addItem(withTitle: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "重做", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        main.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = edit
+
+        return main
+    }
+
+    // MARK: - 杂项
+
+    func textDidChange(_ notification: Notification) {
+        store.saveNote(content.textView.string)
+    }
+
+    private func registerHotkey() -> String? {
+        guard let hotkey = Hotkey(config.hotkey) else {
+            return "config.json 里的 hotkey 无法识别：\(config.hotkey)（示例 option+shift+space）"
+        }
+        return hotkeys.register(hotkey)
+    }
+
+    private func writeDefaultConfigIfNeeded() {
+        guard !FileManager.default.fileExists(atPath: configURL.path) else { return }
+        do {
+            try FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Config.defaultJSON.write(to: configURL, atomically: true, encoding: .utf8)
+        } catch {
+            NSLog("速记浮窗：写默认配置失败 \(error)")
+        }
+    }
+
+    /// 调试钩子：FLOATING_NOTE_SNAPSHOT=/path/out.png 时，启动后把浮窗内容离屏渲染成 PNG，
+    /// 并另存一张深色外观到 <out>-dark.png。不依赖"屏幕录制"权限。
+    /// 真实窗口是半透明的，视图全被图层托管、画不进位图；所以用同一套代码重建一份不进窗口的
+    /// 副本来渲染——版面与真实窗口一致，但不含窗口圆角/阴影/半透明底色。
+    private func snapshotIfRequested() {
+        guard let path = ProcessInfo.processInfo.environment["FLOATING_NOTE_SNAPSHOT"], !path.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [self] in
+            let replica = PanelContent(config: config, hotkeyLabel: hotkeyLabel)
+            replica.textView.string = content.textView.string
+            replica.setFrameSize(content.bounds.size)
+            for (suffix, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
+                guard let png = render(replica, appearance: appearance)?.representation(using: .png, properties: [:]) else {
+                    NSLog("速记浮窗：快照渲染失败\(suffix)")
+                    continue
+                }
+                do {
+                    try png.write(to: URL(fileURLWithPath: path.replacingOccurrences(of: ".png", with: "\(suffix).png")))
+                } catch {
+                    NSLog("速记浮窗：快照写入失败 \(error)")
+                }
+            }
+        }
+    }
+
+    private func render(_ view: NSView, appearance: NSAppearance.Name) -> NSBitmapImageRep? {
+        let size = view.bounds.size
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2),
+                                         pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = size
+        // 文字/图标的动态颜色按视图自身的外观解析，只切"当前绘制外观"不够，视图也要设
+        let style = NSAppearance(named: appearance)
+        view.appearance = style
+        style?.performAsCurrentDrawingAppearance {
+            guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return }
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            NSColor.windowBackgroundColor.setFill()
+            NSRect(origin: .zero, size: size).fill()
+            view.displayIgnoringOpacity(view.bounds, in: context)
+            context.flushGraphics()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        return rep
+    }
+}
