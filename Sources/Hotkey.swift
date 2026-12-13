@@ -1,6 +1,6 @@
 import Carbon.HIToolbox
 
-/// 全局快捷键：把 "option+shift+space" 这类写法翻成 Carbon 虚拟键码 + 修饰键位。
+/// 全局快捷键：把 "option+p" 这类写法翻成 Carbon 虚拟键码 + 修饰键位。
 struct Hotkey: Equatable {
     let keyCode: UInt32
     let modifiers: UInt32

@@ -197,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     private func registerHotkey() -> String? {
         guard let hotkey = Hotkey(config.hotkey) else {
-            return "config.json 里的 hotkey 无法识别：\(config.hotkey)（示例 option+shift+space）"
+            return "config.json 里的 hotkey 无法识别：\(config.hotkey)（示例 option+p）"
         }
         return hotkeys.register(hotkey)
     }

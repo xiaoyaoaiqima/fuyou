@@ -2,7 +2,7 @@ import Cocoa
 
 /// 配置：~/Library/Application Support/Fuyou/config.json，缺项或写错都用默认值。
 struct Config {
-    var hotkey = "option+shift+space"
+    var hotkey = "option+p"
     var opacity = 0.96
     var fontSize: CGFloat = 14
     /// true：点浮窗不抢前台应用的激活态（聊天窗口不会失焦）；若输入法在浮窗里行为异常，改成 false。
@@ -10,7 +10,7 @@ struct Config {
 
     static let defaultJSON = """
     {
-      "hotkey": "option+shift+space",
+      "hotkey": "option+p",
       "opacity": 0.96,
       "fontSize": 14,
       "nonActivating": true
