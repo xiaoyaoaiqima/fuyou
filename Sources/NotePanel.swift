@@ -90,14 +90,25 @@ final class PanelContent: NSView {
     let textView: NoteTextView
     var onClear: () -> Void = {}
     var onHide: () -> Void = {}
+    /// 背景不透明度：由视图层自己画实心底（1.0 = 完全不透明）。
+    /// 不能依赖窗口 backgroundColor 的半透明——macOS 26 的窗口玻璃材质会再叠一层，
+    /// 半透明底色遇明亮背景会透出内容（用户实测「变成透明了」）。
+    private let opacity: CGFloat
 
     init(config: Config, hotkeyLabel: String) {
+        opacity = min(max(config.opacity, 0.3), 1.0)
         textView = NoteTextView(fontSize: config.fontSize)
         super.init(frame: NSRect(x: 0, y: 0, width: 380, height: 260))
         build(hotkeyLabel: hotkeyLabel)
     }
 
     required init?(coder: NSCoder) { fatalError("不使用 nib") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        // 整块底色自己画：视图画的都是不透明像素，opacity=1.0 时在任何系统状态下都是实心的
+        NSColor.windowBackgroundColor.withAlphaComponent(opacity).setFill()
+        bounds.fill()
+    }
 
     private func build(hotkeyLabel: String) {
         let header = HeaderView(frame: NSRect(x: 0, y: bounds.height - NotePanel.headerHeight,

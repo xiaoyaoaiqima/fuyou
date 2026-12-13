@@ -73,7 +73,7 @@ cd fuyou
 ```json
 {
   "hotkey": "option+p",
-  "opacity": 0.96,
+  "opacity": 1.0,
   "fontSize": 14,
   "nonActivating": true
 }
@@ -82,7 +82,7 @@ cd fuyou
 | 项 | 说明 |
 |---|---|
 | `hotkey` | 修饰键 `cmd` / `ctrl` / `opt`（也可写 `option`、`alt`）/ `shift`，加一个键名（`a`–`z`、`0`–`9`、`f1`–`f12`、`space`、`tab` 等），用 `+` 连接 |
-| `opacity` | 0.3–1.0，挡住正文时可以调低 |
+| `opacity` | 0.3–1.0。1.0 = 实心不透明（默认，推荐）；调低可透过浮窗看到背后内容 |
 | `fontSize` | 10–32 |
 | `nonActivating` | `false` 表示点击浮窗时会真正激活本应用。输入法在浮窗里表现异常时可以改成它试试 |
 
