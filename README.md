@@ -172,6 +172,11 @@ open --env FUYOU_SNAPSHOT=/tmp/fn.png -a /Applications/Fuyou.app
 - 快捷键与其他应用冲突时没有提示。
 - 只支持 macOS。
 
+## 社区
+
+- 问题反馈用 [GitHub Issues](../../issues)。
+- 中文交流欢迎来 [LINUX DO](https://linux.do) —— 新的理想型技术社区。
+
 ## 许可证
 
 [MIT](LICENSE)
