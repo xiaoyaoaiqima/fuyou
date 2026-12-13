@@ -32,6 +32,8 @@ else
   mv $objects[1] $APP/Contents/MacOS/$APP_NAME
 fi
 cp Resources/Info.plist $APP/Contents/
+mkdir -p $APP/Contents/Resources
+cp Resources/Fuyou.icns $APP/Contents/Resources/
 printf APPL > $APP/Contents/PkgInfo
 codesign --force --sign - $APP
 codesign --verify --strict $APP

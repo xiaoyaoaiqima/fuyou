@@ -144,6 +144,14 @@ ARCHS="arm64 x86_64" ./build.sh --build-only
 ditto -c -k --keepParent build/Fuyou.app Fuyou-vX.Y.Z-macOS.zip
 ```
 
+应用图标由 `scripts/make-icon.swift` 程序化生成（夜空底 + 琥珀色蜉蝣剪影），改完重出 icns：
+
+```bash
+swift scripts/make-icon.swift icon-1024.png          # 生成 1024px PNG
+mkdir Fuyou.iconset                                   # 用 sips 缩出各尺寸后 iconutil 打包
+iconutil -c icns Fuyou.iconset -o Resources/Fuyou.icns
+```
+
 没有屏幕录制权限的环境下，可以用应用自带的钩子把浮窗内容离屏渲染成 PNG 来检查版面：
 
 ```bash
@@ -162,7 +170,6 @@ open --env FUYOU_SNAPSHOT=/tmp/fn.png -a /Applications/Fuyou.app
 - 完整测试只在一台 Apple Silicon、macOS 26 的机器上做过。通用包里的 Intel 架构只在 Rosetta 下冒烟测过，没上过真机；macOS 14、15 也没实测。
 - 首次打开需要手动放行，见「安装」。
 - 快捷键与其他应用冲突时没有提示。
-- 没有自定义应用图标。
 - 只支持 macOS。
 
 ## 许可证

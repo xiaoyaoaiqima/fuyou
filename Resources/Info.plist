@@ -8,6 +8,8 @@
 	<string>蜉蝣</string>
 	<key>CFBundleExecutable</key>
 	<string>Fuyou</string>
+	<key>CFBundleIconFile</key>
+	<string>Fuyou</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.xiaoyaoaiqima.fuyou</string>
 	<key>CFBundleName</key>

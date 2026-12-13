@@ -118,13 +118,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     private func buildStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "蜉蝣")
+        // 稳定身份（autosaveName）：macOS 26 按名字记录菜单栏项的显隐；不设名字会落进匿名的
+        // Item-N 槽位，被系统当作用户隐藏过的项，图标永远出不来（本机实测）。
+        item.autosaveName = "FuyouStatusItem"
+        item.button?.image = NSImage(systemSymbolName: "bug", accessibilityDescription: "蜉蝣")
         let menu = NSMenu()
         menu.delegate = self
         toggleItem = menu.addItem(withTitle: "隐藏浮窗", action: #selector(toggle), keyEquivalent: "")
+        toggleItem.target = self // 显式 target：nil target 走响应链，菜单栏应用里可能整条菜单灰掉
         menu.addItem(.separator())
         loginItem = menu.addItem(withTitle: "登录时自动启动", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
-        menu.addItem(withTitle: "重新启动（改完 config.json 用）", action: #selector(relaunch), keyEquivalent: "")
+        loginItem.target = self
+        let relaunchItem = menu.addItem(withTitle: "重新启动（改完 config.json 用）", action: #selector(relaunch), keyEquivalent: "")
+        relaunchItem.target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出蜉蝣", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         item.menu = menu
