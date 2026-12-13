@@ -1,16 +1,18 @@
-# 速记浮窗 FloatingNote
+# 蜉蝣 Fuyou
 
-> **English:** A tiny always-on-top scratchpad for macOS. While reading a long AI answer, jot down the sentences you want to follow up on — the note stays above every window, even over full-screen apps. Native Swift, about 700 lines, no dependencies, no network access.
+> **English:** A tiny always-on-top floating scratchpad for macOS. While reading a long AI answer, jot down the sentences you want to follow up on — the note stays above every window, even over full-screen apps. Native Swift, about 700 lines, no dependencies, no network access.
+>
+> Named after the mayfly (蜉蝣，from Su Shi's *Rhapsody on Red Cliff*): the note lives briefly — you clear it once your questions are asked — but what you wanted to ask matters.
 
 | 深色 | 浅色 |
 |---|---|
-| <img src="docs/preview-dark.png" width="380" alt="深色外观下的速记浮窗"> | <img src="docs/preview-light.png" width="380" alt="浅色外观下的速记浮窗"> |
+| <img src="docs/preview-dark.png" width="380" alt="深色外观下的蜉蝣"> | <img src="docs/preview-light.png" width="380" alt="浅色外观下的蜉蝣"> |
 
 ## 为什么做它
 
 跟 AI 聊技术问题时，一段长回答里常有三五句存疑，想挨个追问。但问了第一句、AI 又回了一大段之后，剩下的问题得往上翻半天才找得到。
 
-速记浮窗就是贴在屏幕角上的一张纸：看到存疑的句子，按一下快捷键记下来，接着往下读。
+蜉蝣就是贴在屏幕角上的一张纸：看到存疑的句子，按一下快捷键记下来，接着往下读。攒够三四条，再一条条去问，问完清空。
 
 ## 功能
 
@@ -26,7 +28,7 @@
 
 ### 方式一：下载
 
-到 [Releases](../../releases) 下载 `FloatingNote-vX.Y.Z-macOS.zip`，解压，把 `FloatingNote.app` 拖进「应用程序」。压缩包同时包含 Apple 芯片和 Intel 两种架构。
+到 [Releases](../../releases) 下载 `Fuyou-vX.Y.Z-macOS.zip`，解压，把 `Fuyou.app` 拖进「应用程序」。压缩包同时包含 Apple 芯片和 Intel 两种架构。
 
 这是个人项目，没有 Apple 开发者证书，也没做公证，所以第一次打开时系统会拦一下。二选一放行：
 
@@ -34,7 +36,7 @@
 - **终端**：
 
   ```bash
-  xattr -dr com.apple.quarantine /Applications/FloatingNote.app
+  xattr -dr com.apple.quarantine /Applications/Fuyou.app
   ```
 
 介意这一点的话，用方式二自己编译。在本机编译出来的应用不受这个限制。
@@ -44,8 +46,8 @@
 需要 Xcode Command Line Tools（终端里执行 `xcode-select --install`）。
 
 ```bash
-git clone https://github.com/xiaoyaoaiqima/floating-note.git
-cd floating-note
+git clone https://github.com/xiaoyaoaiqima/fuyou.git
+cd fuyou
 ./build.sh
 ```
 
@@ -66,7 +68,7 @@ cd floating-note
 
 ## 配置
 
-编辑 `~/Library/Application Support/FloatingNote/config.json`（首次启动自动生成），改完后从菜单栏图标选「重新启动」。
+编辑 `~/Library/Application Support/Fuyou/config.json`（首次启动自动生成），改完后从菜单栏图标选「重新启动」。
 
 ```json
 {
@@ -90,9 +92,9 @@ cd floating-note
 
 | 东西 | 路径 |
 |---|---|
-| 笔记 | `~/Library/Application Support/FloatingNote/note.txt` |
-| 清空的历史 | `~/Library/Application Support/FloatingNote/cleared.txt` |
-| 配置 | `~/Library/Application Support/FloatingNote/config.json` |
+| 笔记 | `~/Library/Application Support/Fuyou/note.txt` |
+| 清空的历史 | `~/Library/Application Support/Fuyou/cleared.txt` |
+| 配置 | `~/Library/Application Support/Fuyou/config.json` |
 
 笔记以浮窗里的内容为准。应用运行期间从外部改 `note.txt`，退出时会被浮窗内容覆盖。
 
@@ -101,9 +103,9 @@ cd floating-note
 可以挂到 Raycast、快捷指令或其他脚本里：
 
 ```bash
-open "floatingnote://show"    # 显示并聚焦
-open "floatingnote://hide"
-open "floatingnote://toggle"
+open "fuyou://show"    # 显示并聚焦
+open "fuyou://hide"
+open "fuyou://toggle"
 ```
 
 ## 工作原理
@@ -130,7 +132,7 @@ build.sh
 ## 开发
 
 ```bash
-./build.sh --build-only                         # 只构建，产物在 build/FloatingNote.app
+./build.sh --build-only                         # 只构建，产物在 build/Fuyou.app
 ARCHS="arm64 x86_64" ./build.sh --build-only    # Apple 芯片 + Intel 通用包
 MIN_OS=15.0 ./build.sh                          # 提高最低系统版本（默认 14.0）
 ```
@@ -139,15 +141,20 @@ MIN_OS=15.0 ./build.sh                          # 提高最低系统版本（默
 
 ```bash
 ARCHS="arm64 x86_64" ./build.sh --build-only
-ditto -c -k --keepParent build/FloatingNote.app FloatingNote-vX.Y.Z-macOS.zip
+ditto -c -k --keepParent build/Fuyou.app Fuyou-vX.Y.Z-macOS.zip
 ```
 
 没有屏幕录制权限的环境下，可以用应用自带的钩子把浮窗内容离屏渲染成 PNG 来检查版面：
 
 ```bash
-open --env FLOATING_NOTE_SNAPSHOT=/tmp/fn.png -a /Applications/FloatingNote.app
+open --env FUYOU_SNAPSHOT=/tmp/fn.png -a /Applications/Fuyou.app
 # 生成 /tmp/fn.png（浅色）和 /tmp/fn-dark.png（深色）
 ```
+
+## 版本历史
+
+- **v1.1.0（2026-12-13）**：应用更名为「蜉蝣 Fuyou」。bundle ID（`com.xiaoyaoaiqima.fuyou`）、数据目录（`~/Library/Application Support/Fuyou/`）、URL scheme（`fuyou://`）一并更换；窗口位置、登录自启需要重新设置一次。
+- **v1.0.0（2026-12-12）**：首个版本，原名 FloatingNote。旧 release 的 zip 用的是旧身份，建议装最新的。
 
 ## 已知限制
 

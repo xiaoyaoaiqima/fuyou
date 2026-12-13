@@ -1,16 +1,16 @@
 #!/bin/zsh
-# 构建速记浮窗：编译 → 打包 → ad-hoc 签名。默认接着安装并重启。
+# 构建蜉蝣（Fuyou）：编译 → 打包 → ad-hoc 签名。默认接着安装并重启。
 #
 #   ./build.sh                                     构建、安装到 /Applications、重启
-#   ./build.sh --build-only                        只构建，产物在 build/FloatingNote.app
+#   ./build.sh --build-only                        只构建，产物在 build/Fuyou.app
 #   ARCHS="arm64 x86_64" ./build.sh --build-only    Intel + Apple 芯片通用包
 #   MIN_OS=15.0 ./build.sh                         提高最低系统版本（默认 14.0）
 #   INSTALL_DIR=~/Applications ./build.sh          装到用户目录
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_NAME=FloatingNote
-BUNDLE_ID=com.xiaoyaoaiqima.floatingnote
+APP_NAME=Fuyou
+BUNDLE_ID=com.xiaoyaoaiqima.fuyou
 APP=build/$APP_NAME.app
 MIN_OS=${MIN_OS:-14.0}
 ARCHS=${ARCHS:-$(uname -m)}

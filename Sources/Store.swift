@@ -1,6 +1,6 @@
 import Cocoa
 
-/// 配置：~/Library/Application Support/FloatingNote/config.json，缺项或写错都用默认值。
+/// 配置：~/Library/Application Support/Fuyou/config.json，缺项或写错都用默认值。
 struct Config {
     var hotkey = "option+shift+space"
     var opacity = 0.96
@@ -34,7 +34,7 @@ struct Config {
 
 enum Paths {
     static let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("FloatingNote", isDirectory: true)
+        .appendingPathComponent("Fuyou", isDirectory: true)
     static let config = dir.appendingPathComponent("config.json")
     static let note = dir.appendingPathComponent("note.txt")
     static let cleared = dir.appendingPathComponent("cleared.txt")
@@ -76,7 +76,7 @@ final class NoteStore {
                 try text.write(to: url, atomically: true, encoding: .utf8)
             }
         } catch {
-            NSLog("速记浮窗：写文件失败 \(error)")
+            NSLog("蜉蝣：写文件失败 \(error)")
         }
     }
 }

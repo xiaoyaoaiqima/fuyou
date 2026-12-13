@@ -3,7 +3,7 @@ import Cocoa
 /// 浮窗本体。能收键盘输入，但不当 main window（不参与普通窗口的轮替）。
 final class NotePanel: NSPanel {
     static let headerHeight: CGFloat = 30
-    static let autosaveName = "FloatingNotePanel"
+    static let autosaveName = "FuyouPanel"
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -104,7 +104,7 @@ final class PanelContent: NSView {
                                               width: bounds.width, height: NotePanel.headerHeight))
         header.autoresizingMask = [.width, .minYMargin]
 
-        let title = NSTextField(labelWithString: "速记浮窗 · \(hotkeyLabel)")
+        let title = NSTextField(labelWithString: "蜉蝣 · \(hotkeyLabel)")
         title.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         title.textColor = .secondaryLabelColor
         title.sizeToFit()

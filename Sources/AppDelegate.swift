@@ -1,11 +1,11 @@
 import Cocoa
 import ServiceManagement
 
-let bundleID = Bundle.main.bundleIdentifier ?? "local.floatingnote"
+let bundleID = Bundle.main.bundleIdentifier ?? "local.fuyou"
 
 extension Notification.Name {
     /// 第二个实例启动时，用它通知已在跑的实例"把浮窗亮出来"
-    static let floatingNoteShow = Notification.Name("com.xiaoyaoaiqima.floatingnote.show")
+    static let fuyouShow = Notification.Name("com.xiaoyaoaiqima.fuyou.show")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSTextViewDelegate {
@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         hotkeys.onPress = { [weak self] in self?.toggle() }
         let failure = registerHotkey()
         hotkeyLabel = failure == nil ? (hotkeys.current?.display ?? "") : "快捷键未生效"
-        NSLog("速记浮窗启动：hotkey=%@ nonActivating=%d %@", hotkeyLabel, config.nonActivating ? 1 : 0, failure ?? "")
+        NSLog("蜉蝣启动：hotkey=%@ nonActivating=%d %@", hotkeyLabel, config.nonActivating ? 1 : 0, failure ?? "")
 
         content = PanelContent(config: config, hotkeyLabel: hotkeyLabel)
         content.textView.delegate = self
@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
         buildStatusItem()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(showFromPeer),
-                                                            name: .floatingNoteShow, object: nil)
+                                                            name: .fuyouShow, object: nil)
         snapshotIfRequested()
     }
 
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     // MARK: - 对外入口
 
-    /// open "floatingnote://show|hide|toggle"，可挂到 Raycast / 快捷指令 / 别的脚本里
+    /// open "fuyou://show|hide|toggle"，可挂到 Raycast / 快捷指令 / 别的脚本里
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             switch url.host?.lowercased() ?? "toggle" {
@@ -113,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     private func buildStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "速记浮窗")
+        item.button?.image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "蜉蝣")
         let menu = NSMenu()
         menu.delegate = self
         toggleItem = menu.addItem(withTitle: "隐藏浮窗", action: #selector(toggle), keyEquivalent: "")
@@ -121,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         loginItem = menu.addItem(withTitle: "登录时自动启动", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         menu.addItem(withTitle: "重新启动（改完 config.json 用）", action: #selector(relaunch), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出速记浮窗", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "退出蜉蝣", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         item.menu = menu
         statusItem = item
     }
@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
                 try SMAppService.mainApp.register()
             }
         } catch {
-            NSLog("速记浮窗：设置登录项失败 \(error)")
+            NSLog("蜉蝣：设置登录项失败 \(error)")
         }
     }
 
@@ -152,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
             try task.run()
             NSApp.terminate(nil)
         } catch {
-            NSLog("速记浮窗：重启失败 \(error)")
+            NSLog("蜉蝣：重启失败 \(error)")
         }
     }
 
@@ -160,9 +160,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     private func buildMainMenu() -> NSMenu {
         let main = NSMenu()
 
-        let appMenu = NSMenu(title: "速记浮窗")
-        appMenu.addItem(withTitle: "退出速记浮窗", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        main.addItem(withTitle: "速记浮窗", action: nil, keyEquivalent: "").submenu = appMenu
+        let appMenu = NSMenu(title: "蜉蝣")
+        appMenu.addItem(withTitle: "退出蜉蝣", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        main.addItem(withTitle: "蜉蝣", action: nil, keyEquivalent: "").submenu = appMenu
 
         let edit = NSMenu(title: "编辑")
         edit.addItem(withTitle: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
@@ -197,29 +197,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
             try FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Config.defaultJSON.write(to: configURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("速记浮窗：写默认配置失败 \(error)")
+            NSLog("蜉蝣：写默认配置失败 \(error)")
         }
     }
 
-    /// 调试钩子：FLOATING_NOTE_SNAPSHOT=/path/out.png 时，启动后把浮窗内容离屏渲染成 PNG，
+    /// 调试钩子：FUYOU_SNAPSHOT=/path/out.png 时，启动后把浮窗内容离屏渲染成 PNG，
     /// 并另存一张深色外观到 <out>-dark.png。不依赖"屏幕录制"权限。
     /// 真实窗口是半透明的，视图全被图层托管、画不进位图；所以用同一套代码重建一份不进窗口的
     /// 副本来渲染——版面与真实窗口一致，但不含窗口圆角/阴影/半透明底色。
     private func snapshotIfRequested() {
-        guard let path = ProcessInfo.processInfo.environment["FLOATING_NOTE_SNAPSHOT"], !path.isEmpty else { return }
+        guard let path = ProcessInfo.processInfo.environment["FUYOU_SNAPSHOT"], !path.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [self] in
             let replica = PanelContent(config: config, hotkeyLabel: hotkeyLabel)
             replica.textView.string = content.textView.string
             replica.setFrameSize(content.bounds.size)
             for (suffix, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
                 guard let png = render(replica, appearance: appearance)?.representation(using: .png, properties: [:]) else {
-                    NSLog("速记浮窗：快照渲染失败\(suffix)")
+                    NSLog("蜉蝣：快照渲染失败\(suffix)")
                     continue
                 }
                 do {
                     try png.write(to: URL(fileURLWithPath: path.replacingOccurrences(of: ".png", with: "\(suffix).png")))
                 } catch {
-                    NSLog("速记浮窗：快照写入失败 \(error)")
+                    NSLog("蜉蝣：快照写入失败 \(error)")
                 }
             }
         }

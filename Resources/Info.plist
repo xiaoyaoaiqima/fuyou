@@ -5,19 +5,19 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>速记浮窗</string>
+	<string>蜉蝣</string>
 	<key>CFBundleExecutable</key>
-	<string>FloatingNote</string>
+	<string>Fuyou</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.xiaoyaoaiqima.floatingnote</string>
+	<string>com.xiaoyaoaiqima.fuyou</string>
 	<key>CFBundleName</key>
-	<string>FloatingNote</string>
+	<string>Fuyou</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -28,10 +28,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>速记浮窗控制</string>
+			<string>蜉蝣控制</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>floatingnote</string>
+				<string>fuyou</string>
 			</array>
 		</dict>
 	</array>
