@@ -1,10 +1,11 @@
+import AppKit
 import CoreGraphics
 import ImageIO
 import Foundation
 import UniformTypeIdentifiers
 
-// 生成蜉蝣应用图标：1024 画布，Big Sur squircle（824×824 居中，圆角 185.4），
-// 夜空渐变底 + 琥珀色蜉蝣剪影（两片半透明翅、胶囊腹、两根尾丝、圆头）。
+// 生成蜉蝣应用图标：1024 画布，Big Sur squircle（824×824，圆角 185.4），
+// 夜空渐变底 + 琥珀色圆体「FY」字标居中。
 let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 let ctx = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0,
                     space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -17,36 +18,19 @@ let colors = [CGColor(srgbRed: 0.09, green: 0.09, blue: 0.22, alpha: 1),
 ctx.drawLinearGradient(CGGradient(colorsSpace: cs, colors: colors, locations: [0, 1])!,
                        start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [])
 
-// 翅膀：蜉蝣翅膀向上立成 V 形，半透明白
-for (cx, ang) in [(438.0, 1.04), (586.0, -1.04)] {
-    ctx.saveGState()
-    ctx.translateBy(x: cx, y: 688)
-    ctx.rotate(by: ang)
-    ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.28))
-    ctx.fillEllipse(in: CGRect(x: -128, y: -46, width: 256, height: 92))
-    ctx.restoreGState()
-}
-
-// 腹部（细长的胶囊）
-let amber = CGColor(srgbRed: 0.99, green: 0.75, blue: 0.18, alpha: 1)
-ctx.setStrokeColor(amber)
-ctx.setLineWidth(40)
-ctx.setLineCap(.round)
-ctx.move(to: CGPoint(x: 512, y: 338))
-ctx.addLine(to: CGPoint(x: 512, y: 598))
-ctx.strokePath()
-
-// 尾丝 ×2（细长）
-ctx.setLineWidth(13)
-for tx in [434.0, 590.0] {
-    ctx.move(to: CGPoint(x: 512, y: 326))
-    ctx.addLine(to: CGPoint(x: tx, y: 152))
-    ctx.strokePath()
-}
-
-// 头
-ctx.setFillColor(amber)
-ctx.fillEllipse(in: CGRect(x: 476, y: 594, width: 72, height: 72))
+// FY 字标：系统圆体加粗，按大写高度做光学居中
+let base = NSFont.systemFont(ofSize: 380, weight: .bold)
+let font = NSFont(descriptor: base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor, size: 380)!
+let attr = NSAttributedString(string: "FY", attributes: [
+    .font: font,
+    .foregroundColor: NSColor(srgbRed: 0.99, green: 0.75, blue: 0.18, alpha: 1),
+])
+let size = attr.size()
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+// 底边框含下伸部：基线 = 512 - capHeight/2，y = 基线 + descender（负值），再微调 -6 找平视觉重心
+attr.draw(at: NSPoint(x: 512 - size.width / 2, y: 512 - font.capHeight / 2 + font.descender - 6))
+NSGraphicsContext.restoreGraphicsState()
 
 let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL,
                                            UTType.png.identifier as CFString, 1, nil)!

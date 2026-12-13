@@ -144,7 +144,7 @@ ARCHS="arm64 x86_64" ./build.sh --build-only
 ditto -c -k --keepParent build/Fuyou.app Fuyou-vX.Y.Z-macOS.zip
 ```
 
-应用图标由 `scripts/make-icon.swift` 程序化生成（夜空底 + 琥珀色蜉蝣剪影），改完重出 icns：
+应用图标由 `scripts/make-icon.swift` 程序化生成（夜空渐变底 + 琥珀色圆体「FY」字标），改完重出 icns：
 
 ```bash
 swift scripts/make-icon.swift icon-1024.png          # 生成 1024px PNG
