@@ -86,8 +86,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     private func clearNote() {
         store.archive(content.textView.string)
-        content.textView.string = ""
-        store.saveNote("")
+        // 清空要走正文的撤销栈（shouldChangeText 模式）：这样 🗑 之后 ⌘Z 整段恢复、⇧⌘Z 再清回去。
+        // 不能用 `.string = ""`：它不进撤销栈，撤销栈与正文失步，清空后按 ⌘Z 会越界异常（实测崩溃）。
+        let all = NSRange(location: 0, length: (content.textView.string as NSString).length)
+        if content.textView.shouldChangeText(in: all, replacementString: "") {
+            content.textView.textStorage?.replaceCharacters(in: all, with: "")
+            content.textView.didChangeText() // 触发 textDidChange → 落盘
+        }
     }
 
     // MARK: - 对外入口
