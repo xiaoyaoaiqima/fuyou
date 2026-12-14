@@ -137,7 +137,7 @@ final class PanelContent: NSView {
         chip.setButtonType(.momentaryLight)
         chip.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         chip.attributedTitle = attributedChip("▶ 25:00", color: .secondaryLabelColor)
-        chip.toolTip = "番茄钟：点击开始/暂停（专注→短休，4 轮后长休）"
+        chip.toolTip = "番茄钟：点击开始/暂停；4 轮为一批，完成后不限时"
         chip.target = self
         chip.action = #selector(chipClicked)
         chip.lineBreakMode = .byClipping
@@ -286,18 +286,23 @@ final class PanelContent: NSView {
         ])
     }
 
-    /// 按番茄钟状态刷 chip：专注=琥珀字，休息=绿色，未开始/暂停=灰
+    /// 按番茄钟状态刷 chip：专注=琥珀字，休息=绿色，一批完成=绿色对勾，未开始/暂停=灰
     func refreshPomodoroChip(_ p: Pomodoro?) {
         guard let chip = pomodoroChip, let p else { return }
         let time = mmss(p.remaining)
+        if !p.running && p.batchDone {
+            // 一批完成：停下，不限时；下次点击开始新的一批
+            chip.attributedTitle = attributedChip("✓ \(p.cyclesCompleted)/\(p.cyclesTotal) 完成", color: .systemGreen)
+            return
+        }
         let text: String
         let color: NSColor
         switch (p.running, p.phase) {
         case (true, .focus):
-            text = "🍅 \(time) · \(p.cycleDisplay)/\(p.cyclesTotal)"
+            text = "🍅 \(time) · \(min(p.cyclesCompleted + 1, p.cyclesTotal))/\(p.cyclesTotal)"
             color = .controlAccentColor
         case (true, _):
-            text = "☕ \(time) · \(p.cycleDisplay)/\(p.cyclesTotal)"
+            text = "☕ \(time) · \(p.cyclesCompleted)/\(p.cyclesTotal)"
             color = .systemGreen
         default:
             text = "▶ \(time)"

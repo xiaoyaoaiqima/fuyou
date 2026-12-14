@@ -50,7 +50,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         pomodoro = Pomodoro(durations: Pomodoro.Durations(
             focus: TimeInterval(config.pomodoro.focus * 60),
             short: TimeInterval(config.pomodoro.short * 60),
-            long: TimeInterval(config.pomodoro.long * 60),
             cycles: config.pomodoro.cycles))
         content.onChipClick = { [weak self] in self?.pomodoro.toggle() }
         content.statsRowsProvider = { [weak self] in self?.stats.rows() ?? [] }

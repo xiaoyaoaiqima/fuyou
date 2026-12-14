@@ -1,17 +1,15 @@
 import Cocoa
 
-/// 番茄钟节奏（分钟）：25/5 ×4 + 30，可在 config.json 调整
+/// 番茄钟节奏（分钟）：25 专注 / 5 短休，4 轮为一批；可在 config.json 调整
 struct PomodoroConfig {
     var focus = 25
     var short = 5
-    var long = 30
     var cycles = 4
 
     static func parse(_ dict: [String: Any]) -> PomodoroConfig {
         var c = PomodoroConfig()
         if let v = dict["focus"] as? Int, (1...120).contains(v) { c.focus = v }
         if let v = dict["short"] as? Int, (1...60).contains(v) { c.short = v }
-        if let v = dict["long"] as? Int, (1...120).contains(v) { c.long = v }
         if let v = dict["cycles"] as? Int, (1...12).contains(v) { c.cycles = v }
         return c
     }
@@ -32,7 +30,7 @@ struct Config {
       "opacity": 1.0,
       "fontSize": 14,
       "nonActivating": true,
-      "pomodoro": { "focus": 25, "short": 5, "long": 30, "cycles": 4 }
+      "pomodoro": { "focus": 25, "short": 5, "cycles": 4 }
     }
     """
 
