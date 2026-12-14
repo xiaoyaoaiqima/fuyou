@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     private let store: NoteStore
     private let hotkeys = HotkeyCenter()
     private var panel: NotePanel!
-    private var content: PanelContent!
+    var content: PanelContent!
     private var statusItem: NSStatusItem!
     private var toggleItem: NSMenuItem!
     private var loginItem: NSMenuItem!
@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     private var caretPlaced = false
     var pomodoro: Pomodoro!
     var stats: StatsStore!
-    private var statsWindow: StatsWindowController!
+    private var statsItem: NSMenuItem!
 
     /// 配置与存储的位置可以从外面传入，测试时指向临时目录，不碰真实数据。
     init(configURL: URL = Paths.config, store: NoteStore = NoteStore()) {
@@ -53,19 +53,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
             long: TimeInterval(config.pomodoro.long * 60),
             cycles: config.pomodoro.cycles))
         content.onChipClick = { [weak self] in self?.pomodoro.toggle() }
+        content.statsRowsProvider = { [weak self] in self?.stats.rows() ?? [] }
+        content.noteCharsProvider = { [weak self] in self?.content.textView.string.count ?? 0 }
         pomodoro.onUpdate = { [weak self] in
             guard let self else { return }
             content.refreshPomodoroChip(self.pomodoro)
-            self.statsWindow.refreshIfVisible()
+            content.refreshStatsIfVisible()
         }
         pomodoro.onStart = { [weak self] in self?.stats.recordPomodoroStart() }
         pomodoro.onFocusComplete = { [weak self] in self?.stats.recordPomodoroComplete() }
         content.refreshPomodoroChip(pomodoro)
 
         stats = StatsStore(clearedURL: store.clearedURL)
-        statsWindow = StatsWindowController(stats: stats, noteChars: { [weak self] in
-            self?.content.textView.string.count ?? 0
-        })
 
         panel = NotePanel(config: config, content: content)
         // 启动时只亮出来、不抢键盘焦点；焦点交给快捷键或鼠标点击
@@ -151,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         menu.delegate = self
         toggleItem = menu.addItem(withTitle: "隐藏浮窗", action: #selector(toggle), keyEquivalent: "")
         toggleItem.target = self // 显式 target：nil target 走响应链，菜单栏应用里可能整条菜单灰掉
-        let statsItem = menu.addItem(withTitle: "统计…", action: #selector(showStats), keyEquivalent: "")
+        statsItem = menu.addItem(withTitle: "切换到统计视图", action: #selector(toggleStatsView), keyEquivalent: "")
         statsItem.target = self
         menu.addItem(.separator())
         loginItem = menu.addItem(withTitle: "登录时自动启动", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
@@ -166,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     func menuWillOpen(_ menu: NSMenu) {
         toggleItem.title = panel.isVisible ? "隐藏浮窗" : "显示浮窗"
+        statsItem.title = content.showingStats ? "切换到笔记视图" : "切换到统计视图"
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
@@ -181,8 +181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         }
     }
 
-    @objc func showStats() {
-        statsWindow.show()
+    @objc func toggleStatsView() {
+        content.toggleMode()
     }
 
     @objc private func relaunch() {
@@ -224,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     func textDidChange(_ notification: Notification) {
         store.saveNote(content.textView.string)
-        statsWindow.refreshIfVisible()
+        content.refreshStatsIfVisible()
     }
 
     private func registerHotkey() -> String? {

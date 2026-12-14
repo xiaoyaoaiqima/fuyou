@@ -91,7 +91,21 @@ final class PanelContent: NSView {
     var onClear: () -> Void = {}
     var onHide: () -> Void = {}
     var onChipClick: (() -> Void)?
+    var onModeChange: (() -> Void)?
+    /// 统计页的数据源（AppDelegate 注入）
+    var statsRowsProvider: (() -> [(today: Int, total: Int)])?
+    var noteCharsProvider: (() -> Int)?
     private var pomodoroChip: NSButton?
+    private(set) var showingStats = false
+    /// 统计页是否正在显示（探针用）
+    var isStatsVisible: Bool { !(statsStack?.isHidden ?? true) }
+    private var scrollContainer: NSScrollView!
+    private var clearButton: NSButton!
+    private var modeButton: NSButton!
+    private var statsStack: NSView!
+    private var statsGrid: NSGridView!
+    private var statsValueLabels: [(today: NSTextField, total: NSTextField)] = []
+    private var noteCountLabel: NSTextField!
     /// 背景不透明度：由视图层自己画实心底（1.0 = 完全不透明）。
     /// 不能依赖窗口 backgroundColor 的半透明——macOS 26 的窗口玻璃材质会再叠一层，
     /// 半透明底色遇明亮背景会透出内容（用户实测「变成透明了」）。
@@ -146,7 +160,11 @@ final class PanelContent: NSView {
         hide.frame.origin.x = bounds.width - 10 - hide.frame.width
         let clear = iconButton("trash", tooltip: "清空（旧内容存到 cleared.txt）", action: #selector(clearClicked))
         clear.frame.origin.x = hide.frame.minX - 2 - clear.frame.width
-        for button in [clear, hide] {
+        let mode = iconButton("chart.bar", tooltip: "查看统计", action: #selector(modeClicked))
+        mode.frame.origin.x = clear.frame.minX - 2 - mode.frame.width
+        clearButton = clear
+        modeButton = mode
+        for button in [mode, clear, hide] {
             button.autoresizingMask = [.minXMargin]
             header.addSubview(button)
         }
@@ -165,7 +183,40 @@ final class PanelContent: NSView {
         scroll.postsFrameChangedNotifications = true
         scroll.documentView = textView
         addSubview(scroll)
+        scrollContainer = scroll
         fitDocument(to: scroll)
+
+        // 统计页：与笔记互斥的两页之一，默认隐藏
+        func statsCell(_ text: String, color: NSColor = .labelColor, mono: Bool = false) -> NSTextField {
+            let l = NSTextField(labelWithString: text)
+            l.font = mono ? NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular) : NSFont.systemFont(ofSize: 13)
+            l.textColor = color
+            return l
+        }
+        var statsRows: [[NSView]] = [[statsCell("", color: .clear), statsCell("今日", color: .secondaryLabelColor), statsCell("累计", color: .secondaryLabelColor)]]
+        for name in ["番茄开始", "专注完成", "清空批次", "归档字数"] {
+            let t = statsCell("0", mono: true), a = statsCell("0", mono: true)
+            statsValueLabels.append((t, a))
+            statsRows.append([statsCell(name), t, a])
+        }
+        statsGrid = NSGridView(views: statsRows)
+        statsGrid.rowSpacing = 10
+        statsGrid.columnSpacing = 28
+        noteCountLabel = statsCell("0 字", mono: true)
+        let noteRow = NSGridView(views: [[statsCell("当前笔记"), noteCountLabel]])
+        noteRow.rowSpacing = 10
+        noteRow.columnSpacing = 28
+        let separator = NSBox()
+        separator.boxType = .separator
+        let statsStack = NSStackView(views: [statsGrid, separator, noteRow])
+        statsStack.orientation = .vertical
+        statsStack.spacing = 12
+        statsStack.edgeInsets = NSEdgeInsets(top: 20, left: 18, bottom: 16, right: 18)
+        statsStack.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - NotePanel.headerHeight)
+        statsStack.autoresizingMask = [.width, .height]
+        statsStack.isHidden = true
+        addSubview(statsStack)
+        self.statsStack = statsStack
 
         // 让正文视图始终铺满可视区：点空白处也能把光标放进正文
         NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: scroll, queue: .main) { [weak self, weak scroll] _ in
@@ -194,6 +245,33 @@ final class PanelContent: NSView {
     // MARK: - 番茄钟 chip
 
     @objc private func chipClicked() { onChipClick?() }
+    @objc private func modeClicked() { toggleMode() }
+
+    /// 笔记页 ⇄ 统计页。统计页里 🗑 隐藏（没有笔记可清），回到笔记页恢复。
+    func toggleMode() {
+        showingStats.toggle()
+        scrollContainer.isHidden = showingStats
+        statsStack.isHidden = !showingStats
+        clearButton.isHidden = showingStats
+        modeButton.image = NSImage(systemSymbolName: showingStats ? "note.text" : "chart.bar",
+                                   accessibilityDescription: showingStats ? "回到笔记" : "查看统计")
+        modeButton.toolTip = showingStats ? "回到笔记" : "查看统计"
+        if showingStats {
+            refreshStatsIfVisible()
+            window?.makeFirstResponder(nil)
+        }
+        onModeChange?()
+    }
+
+    func refreshStatsIfVisible() {
+        guard showingStats else { return }
+        noteCountLabel.stringValue = "\(noteCharsProvider?() ?? 0) 字"
+        let rows = statsRowsProvider?() ?? []
+        for (i, l) in statsValueLabels.enumerated() where i < rows.count {
+            l.today.stringValue = "\(rows[i].today)"
+            l.total.stringValue = "\(rows[i].total)"
+        }
+    }
 
     private func attributedChip(_ text: String, color: NSColor) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
