@@ -90,6 +90,8 @@ final class PanelContent: NSView {
     let textView: NoteTextView
     var onClear: () -> Void = {}
     var onHide: () -> Void = {}
+    var onChipClick: (() -> Void)?
+    private var pomodoroChip: NSButton?
     /// 背景不透明度：由视图层自己画实心底（1.0 = 完全不透明）。
     /// 不能依赖窗口 backgroundColor 的半透明——macOS 26 的窗口玻璃材质会再叠一层，
     /// 半透明底色遇明亮背景会透出内容（用户实测「变成透明了」）。
@@ -115,6 +117,18 @@ final class PanelContent: NSView {
                                               width: bounds.width, height: NotePanel.headerHeight))
         header.autoresizingMask = [.width, .minYMargin]
 
+        // 番茄钟 chip：专注时的钟。等宽字体保证倒计时数字不跳动
+        let chip = NSButton(frame: NSRect(x: 0, y: 4, width: 96, height: 22))
+        chip.isBordered = false
+        chip.setButtonType(.momentaryLight)
+        chip.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        chip.attributedTitle = attributedChip("▶ 25:00", color: .secondaryLabelColor)
+        chip.toolTip = "番茄钟：点击开始/暂停（专注→短休，4 轮后长休）"
+        chip.target = self
+        chip.action = #selector(chipClicked)
+        chip.lineBreakMode = .byClipping
+        pomodoroChip = chip
+
         let title = NSTextField(labelWithString: "蜉蝣 · \(hotkeyLabel)")
         title.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         title.textColor = .secondaryLabelColor
@@ -122,6 +136,11 @@ final class PanelContent: NSView {
         title.frame.origin = NSPoint(x: 12, y: (header.bounds.height - title.frame.height) / 2)
         title.autoresizingMask = [.maxXMargin]
         header.addSubview(title)
+
+        // chip 落在标题右侧：固定宽度，倒计时走等宽字体不跳
+        chip.frame.origin.x = title.frame.maxX + 16
+        chip.frame.origin.y = (header.bounds.height - chip.frame.height) / 2
+        header.addSubview(chip)
 
         let hide = iconButton("eye.slash", tooltip: "隐藏（按快捷键再唤出）", action: #selector(hideClicked))
         hide.frame.origin.x = bounds.width - 10 - hide.frame.width
@@ -170,6 +189,42 @@ final class PanelContent: NSView {
         textView.minSize = NSSize(width: 0, height: scroll.contentSize.height)
         textView.frame.size.width = scroll.contentSize.width
         textView.sizeToFit()
+    }
+
+    // MARK: - 番茄钟 chip
+
+    @objc private func chipClicked() { onChipClick?() }
+
+    private func attributedChip(_ text: String, color: NSColor) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: color,
+        ])
+    }
+
+    /// 按番茄钟状态刷 chip：专注=琥珀字，休息=绿色，未开始/暂停=灰
+    func refreshPomodoroChip(_ p: Pomodoro?) {
+        guard let chip = pomodoroChip, let p else { return }
+        let time = mmss(p.remaining)
+        let text: String
+        let color: NSColor
+        switch (p.running, p.phase) {
+        case (true, .focus):
+            text = "🍅 \(time) · \(p.cycleDisplay)/\(p.cyclesTotal)"
+            color = .controlAccentColor
+        case (true, _):
+            text = "☕ \(time) · \(p.cycleDisplay)/\(p.cyclesTotal)"
+            color = .systemGreen
+        default:
+            text = "▶ \(time)"
+            color = .secondaryLabelColor
+        }
+        chip.attributedTitle = attributedChip(text, color: color)
+    }
+
+    private func mmss(_ t: TimeInterval) -> String {
+        let s = Int(t.rounded())
+        return String(format: "%d:%02d", s / 60, s % 60)
     }
 
     @objc private func clearClicked() { onClear() }

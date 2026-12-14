@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     private var loginItem: NSMenuItem!
     private var hotkeyLabel = ""
     private var caretPlaced = false
+    private var pomodoro: Pomodoro!
 
     /// 配置与存储的位置可以从外面传入，测试时指向临时目录，不碰真实数据。
     init(configURL: URL = Paths.config, store: NoteStore = NoteStore()) {
@@ -43,6 +44,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         content.textView.string = store.loadNote()
         content.onClear = { [weak self] in self?.clearNote() }
         content.onHide = { [weak self] in self?.hide() }
+
+        pomodoro = Pomodoro(durations: Pomodoro.Durations(
+            focus: TimeInterval(config.pomodoro.focus * 60),
+            short: TimeInterval(config.pomodoro.short * 60),
+            long: TimeInterval(config.pomodoro.long * 60),
+            cycles: config.pomodoro.cycles))
+        content.onChipClick = { [weak self] in self?.pomodoro.toggle() }
+        pomodoro.onUpdate = { [weak self] in self?.content.refreshPomodoroChip(self?.pomodoro) }
+        content.refreshPomodoroChip(pomodoro)
 
         panel = NotePanel(config: config, content: content)
         // 启动时只亮出来、不抢键盘焦点；焦点交给快捷键或鼠标点击
