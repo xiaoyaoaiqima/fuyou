@@ -20,7 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     private var loginItem: NSMenuItem!
     private var hotkeyLabel = ""
     private var caretPlaced = false
-    private var pomodoro: Pomodoro!
+    var pomodoro: Pomodoro!
+    var stats: StatsStore!
+    private var statsWindow: StatsWindowController!
 
     /// 配置与存储的位置可以从外面传入，测试时指向临时目录，不碰真实数据。
     init(configURL: URL = Paths.config, store: NoteStore = NoteStore()) {
@@ -51,8 +53,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
             long: TimeInterval(config.pomodoro.long * 60),
             cycles: config.pomodoro.cycles))
         content.onChipClick = { [weak self] in self?.pomodoro.toggle() }
-        pomodoro.onUpdate = { [weak self] in self?.content.refreshPomodoroChip(self?.pomodoro) }
+        pomodoro.onUpdate = { [weak self] in
+            guard let self else { return }
+            content.refreshPomodoroChip(self.pomodoro)
+            self.statsWindow.refreshIfVisible()
+        }
+        pomodoro.onStart = { [weak self] in self?.stats.recordPomodoroStart() }
+        pomodoro.onFocusComplete = { [weak self] in self?.stats.recordPomodoroComplete() }
         content.refreshPomodoroChip(pomodoro)
+
+        stats = StatsStore(clearedURL: store.clearedURL)
+        statsWindow = StatsWindowController(stats: stats, noteChars: { [weak self] in
+            self?.content.textView.string.count ?? 0
+        })
 
         panel = NotePanel(config: config, content: content)
         // 启动时只亮出来、不抢键盘焦点；焦点交给快捷键或鼠标点击
@@ -95,7 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     @objc private func showFromPeer() { show() }
 
     private func clearNote() {
-        store.archive(content.textView.string)
+        let text = content.textView.string
+        store.archive(text)
+        stats.recordClear(archivedChars: text.count)
         // 清空要走正文的撤销栈（shouldChangeText 模式）：这样 🗑 之后 ⌘Z 整段恢复、⇧⌘Z 再清回去。
         // 不能用 `.string = ""`：它不进撤销栈，撤销栈与正文失步，清空后按 ⌘Z 会越界异常（实测崩溃）。
         let all = NSRange(location: 0, length: (content.textView.string as NSString).length)
@@ -136,6 +151,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         menu.delegate = self
         toggleItem = menu.addItem(withTitle: "隐藏浮窗", action: #selector(toggle), keyEquivalent: "")
         toggleItem.target = self // 显式 target：nil target 走响应链，菜单栏应用里可能整条菜单灰掉
+        let statsItem = menu.addItem(withTitle: "统计…", action: #selector(showStats), keyEquivalent: "")
+        statsItem.target = self
         menu.addItem(.separator())
         loginItem = menu.addItem(withTitle: "登录时自动启动", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         loginItem.target = self
@@ -162,6 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
         } catch {
             NSLog("蜉蝣：设置登录项失败 \(error)")
         }
+    }
+
+    @objc func showStats() {
+        statsWindow.show()
     }
 
     @objc private func relaunch() {
@@ -203,6 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     func textDidChange(_ notification: Notification) {
         store.saveNote(content.textView.string)
+        statsWindow.refreshIfVisible()
     }
 
     private func registerHotkey() -> String? {

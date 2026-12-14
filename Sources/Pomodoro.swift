@@ -31,6 +31,10 @@ final class Pomodoro: NSObject {
 
     /// 每次状态变化/每秒刷新都会调用（用于刷 chip）
     var onUpdate: (() -> Void)?
+    /// 显式点了开始（含暂停后恢复）——喂给统计
+    var onStart: (() -> Void)?
+    /// 一个专注阶段走完——喂给统计
+    var onFocusComplete: (() -> Void)?
 
     init(durations: Durations, defaults: UserDefaults = .standard) {
         self.durations = durations
@@ -71,6 +75,7 @@ final class Pomodoro: NSObject {
 
     func start() {
         guard !running else { return }
+        onStart?()
         endDate = Date().addingTimeInterval(pausedRemaining ?? duration(of: phase))
         pausedRemaining = nil
         running = true
@@ -99,6 +104,7 @@ final class Pomodoro: NSObject {
     private func tick() {
         guard running, let endDate, endDate.timeIntervalSinceNow <= 0 else { onUpdate?(); return }
         phaseDoneSound?.play()
+        if phase == .focus { onFocusComplete?() }
         advance()
         // 专注结束 → 自动开休息；休息结束 → 停在专注起点等人点
         if phase != .focus {
