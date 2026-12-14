@@ -181,6 +181,13 @@ final class PanelContent: NSView {
         // 顶栏已经把标题栏区域占掉了，这里不需要。实测不关会让正文比视口矮 8pt。
         scroll.automaticallyAdjustsContentInsets = false
         scroll.postsFrameChangedNotifications = true
+        // 滚动时强制正文整体重绘：半透明窗口是图层托管的，滚动只搬 layer 会留下
+        // 「末尾半行重复」的残影（用户实测）。逐帧重绘一个小窗口的正文，代价可忽略。
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
+                                               object: scroll.contentView, queue: .main) { [weak self] _ in
+            self?.textView.needsDisplay = true
+        }
         scroll.documentView = textView
         addSubview(scroll)
         scrollContainer = scroll
@@ -199,24 +206,17 @@ final class PanelContent: NSView {
             statsValueLabels.append((t, a))
             statsRows.append([statsCell(name), t, a])
         }
-        statsGrid = NSGridView(views: statsRows)
-        statsGrid.rowSpacing = 10
-        statsGrid.columnSpacing = 28
         noteCountLabel = statsCell("0 字", mono: true)
-        let noteRow = NSGridView(views: [[statsCell("当前笔记"), noteCountLabel]])
-        noteRow.rowSpacing = 10
-        noteRow.columnSpacing = 28
-        let separator = NSBox()
-        separator.boxType = .separator
-        let statsStack = NSStackView(views: [statsGrid, separator, noteRow])
-        statsStack.orientation = .vertical
-        statsStack.spacing = 12
-        statsStack.edgeInsets = NSEdgeInsets(top: 20, left: 18, bottom: 16, right: 18)
-        statsStack.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - NotePanel.headerHeight)
-        statsStack.autoresizingMask = [.width, .height]
-        statsStack.isHidden = true
-        addSubview(statsStack)
-        self.statsStack = statsStack
+        statsRows.append([statsCell("当前笔记"), noteCountLabel, statsCell("", color: .clear)])
+        statsGrid = NSGridView(views: statsRows)
+        statsGrid.rowSpacing = 12
+        statsGrid.columnSpacing = 28
+        // NSGridView 固定从自己 frame 顶端向下排：frame 明确排除顶栏区域，就压不上去
+        statsGrid.frame = NSRect(x: 12, y: 0, width: bounds.width - 24, height: bounds.height - NotePanel.headerHeight)
+        statsGrid.autoresizingMask = [.width, .height]
+        statsGrid.isHidden = true
+        addSubview(statsGrid)
+        self.statsStack = statsGrid
 
         // 让正文视图始终铺满可视区：点空白处也能把光标放进正文
         NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: scroll, queue: .main) { [weak self, weak scroll] _ in
@@ -240,6 +240,9 @@ final class PanelContent: NSView {
         textView.minSize = NSSize(width: 0, height: scroll.contentSize.height)
         textView.frame.size.width = scroll.contentSize.width
         textView.sizeToFit()
+        // 改宽会触发重排，排版必须先落地再重绘，否则边界行画两遍
+        textView.layoutManager?.ensureLayout(for: textView.textContainer!)
+        textView.needsDisplay = true
     }
 
     // MARK: - 番茄钟 chip
@@ -259,6 +262,9 @@ final class PanelContent: NSView {
         if showingStats {
             refreshStatsIfVisible()
             window?.makeFirstResponder(nil)
+        } else {
+            // 切回笔记页时强制重绘，防同类图层残影
+            textView.needsDisplay = true
         }
         onModeChange?()
     }
